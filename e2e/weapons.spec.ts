@@ -8,7 +8,6 @@ declare global {
 }
 
 test('fires a Spinfusor at terrain and the projectile it creates cleans up', async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto('/');
   await page
     .locator('#debug-stats[data-ready="1"]')

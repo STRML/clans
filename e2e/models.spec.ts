@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import type { App } from '../packages/client/src/app.js';
 
 test('committed Draco shapes decode into complete structures and vehicles', async ({ page }) => {
-  test.setTimeout(30_000);
   const errors: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error' && message.text().includes('Shape load failed')) {

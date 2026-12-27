@@ -91,7 +91,6 @@ async function readCamera(page: Page, vehicleId: number, frames: number): Promis
 test('the Wildcat camera rests on its Eye node, and X pulls it back to the script chase end', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
   const vehicleId = await mountWildcat(page);
   expect(vehicleId).toBeGreaterThanOrEqual(0);
   // The model attaches to the vehicle root when its GLB resolves, so the authored nodes are

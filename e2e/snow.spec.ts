@@ -3,7 +3,6 @@ import type { App } from '../packages/client/src/app.js';
 import { SNOW_FLAKE_COUNT } from '../packages/client/src/snow.js';
 
 test('katabatic scene carries the snow field with the pinned flake count', async ({ page }) => {
-  test.setTimeout(30_000);
   await page.goto('/');
   await page.locator('#hud[data-ready="1"]').waitFor();
   // Step the sim so a few frames render and the field has advanced past spawn.
