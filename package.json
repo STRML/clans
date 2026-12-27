@@ -18,7 +18,7 @@
     "lint": "oxlint && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:bots": "BOT_MATCH=1 vitest run packages/server/src/bots.katabatic.test.ts",
+    "test:bots": "BOT_MATCH=1 vitest run --passWithNoTests=false packages/server/src/bots.katabatic.test.ts",
     "e2e": "playwright test",
     "assets:fetch": "pnpm --filter @clans/assets run fetch",
     "assets:build": "pnpm --filter @clans/assets build:assets"
