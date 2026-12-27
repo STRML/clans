@@ -826,10 +826,12 @@ one-liner this section used to carry -- carriers killed in midfield with no team
   the loadout/pack/weapons selection, and the projectile record's `muzzleSide` byte). Converted
   assets are committed; ordinary startup needs no fetch/build. Asset additions need manifest,
   builder and generated output changes together.
-- Gates: `pnpm test` (1,304 tests plus one opt-in skip, the telemetry sweep),
-  `pnpm typecheck`, `pnpm lint`, and `env -u CI node_modules/.bin/playwright test` (42 cases;
-  the environment sets `CI=true`, which disables reuse of an already-running dev server). Do
-  not edit while browser tests run: HMR causes false failures.
+- Gates: `pnpm test` (1,518 tests plus 5 skipped: the four opt-in full-match acceptance
+  cases and the telemetry sweep), `pnpm test:bots` (the four full-match cases; minutes of
+  CPU, and CI runs them in a parallel `bot-match` job), `pnpm typecheck`, `pnpm lint`, and
+  `env -u CI node_modules/.bin/playwright test` (49 cases; the environment sets `CI=true`,
+  which disables reuse of an already-running dev server; CI gets a 180 s per-test budget
+  under SwiftShader). Do not edit while browser tests run: HMR causes false failures.
 - The perceptual listen (#51, #56) is a two-client job and the server seats two humans on
   opposite teams by itself (`net.ts`'s `joinableTeam` picks the smaller one), so the rig is:
 

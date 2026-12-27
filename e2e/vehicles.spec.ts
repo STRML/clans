@@ -45,7 +45,6 @@ function speedOf(value: string | null): number {
 }
 
 test('spawn a Wildcat, mount, drive, dismount', async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto('/');
   await page
     .locator('#debug-stats[data-ready="1"]')
@@ -138,7 +137,6 @@ test('spawn a Wildcat, mount, drive, dismount', async ({ page }) => {
 });
 
 test('spawn the wheeled Mobile Point Base from the pad menu, mount, drive', async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto('/');
   await page
     .locator('#debug-stats[data-ready="1"]')
