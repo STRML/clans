@@ -5,7 +5,6 @@ import type { App } from '../packages/client/src/app.js';
 test('mission roofs support turrets and terrain is absent from every base cut-out', async ({
   page,
 }) => {
-  test.setTimeout(30_000);
   await page.goto('/');
   await page.locator('#hud[data-ready="1"]').waitFor();
   await expect
@@ -63,7 +62,6 @@ test('mission roofs support turrets and terrain is absent from every base cut-ou
 test('jumping into a bunker ceiling leaves the player below it and able to move', async ({
   page,
 }) => {
-  test.setTimeout(30_000);
   await page.goto('/');
   await page.locator('#debug-stats[data-ready="1"]').waitFor({ state: 'attached' });
   const simPath = `/@fs${fileURLToPath(new URL('../packages/sim/src/index.ts', import.meta.url))}`;

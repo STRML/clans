@@ -45,7 +45,6 @@ function speedOf(value: string | null): number {
 }
 
 test('spawn a Wildcat, mount, drive, dismount', async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto('/');
   await page
     .locator('#debug-stats[data-ready="1"]')
@@ -138,7 +137,6 @@ test('spawn a Wildcat, mount, drive, dismount', async ({ page }) => {
 });
 
 test('spawn the wheeled Mobile Point Base from the pad menu, mount, drive', async ({ page }) => {
-  test.setTimeout(60_000);
   await page.goto('/');
   await page
     .locator('#debug-stats[data-ready="1"]')
@@ -188,7 +186,7 @@ test('spawn the wheeled Mobile Point Base from the pad menu, mount, drive', asyn
           const app = debugWindow.__app;
           const id = app.world.players.mountedVehicleId[app.playerId];
           const mesh = app.scene.getObjectByName(`vehicle-${String(id)}`);
-          return (mesh?.userData as { shapeStatus?: string }).shapeStatus ?? 'missing';
+          return (mesh?.userData as { shapeStatus?: string } | undefined)?.shapeStatus ?? 'missing';
         }),
       { timeout: 15_000 },
     )

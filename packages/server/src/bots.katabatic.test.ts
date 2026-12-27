@@ -339,6 +339,25 @@ function nthPoweredPadForTeam(world: World, team: number, index: number): number
   return null;
 }
 
+/** The three acceptance cases below all measure the same 8-v-8 matches (seeds 1-3), and
+ *  each full match takes minutes at this length, so each seed is simulated once and shared
+ *  between the cases: nine identical runs collapsed to three. The 24-v-24 case has its own
+ *  seating and therefore its own cache entries. */
+const acceptanceMatches = new Map<string, Promise<MatchStats>>();
+
+function acceptanceMatch(
+  seed: number,
+  botsPerTeam: number = DEFAULT_BOTS_PER_TEAM,
+): Promise<MatchStats> {
+  const key = `${seed.toString()}:${botsPerTeam.toString()}`;
+  let pending = acceptanceMatches.get(key);
+  if (!pending) {
+    pending = runMatch(seed, MATCH_TICKS, undefined, botsPerTeam);
+    acceptanceMatches.set(key, pending);
+  }
+  return pending;
+}
+
 /** The sweep's own tick count, overridable for iteration only: the full sweep is four
  *  matches x MATCH_TICKS and takes minutes, so a development pass can shorten it without
  *  touching the acceptance window or any behaviour constant. */
@@ -355,97 +374,102 @@ const SWEEP_BOTS_PER_TEAM = Number(process.env.BOT_TELEMETRY_TEAM_SIZE ?? DEFAUL
  *  reproduces every table this harness has printed before. */
 const SWEEP_VEHICLES_PER_TEAM = Number(process.env.BOT_TELEMETRY_VEHICLES ?? 0);
 
-describe('bot-only match on production Katabatic (issue #32)', () => {
-  it('sustains combat: multiple kills across the match, on every seed', async () => {
-    for (const seed of [1, 2, 3]) {
-      const stats = await runMatch(seed, MATCH_TICKS);
-      expect(stats.kills).toBeGreaterThan(3);
-    }
-  }, 240_000);
-
-  it('gets attackers onto the enemy flag deck: at least one flag carry across seeds', async () => {
-    // The navigation proof for #32: the flag stands sit on the bases' top decks, behind
-    // walls no pre-#32 route could legally cross. Touching the enemy flag (FlagState
-    // Home -> Carried, PICKUP_RADIUS 2 m, 3D) requires a bot to climb the deck lips and
-    // reach the stand itself -- the historical production-landmark match never managed
-    // a single touch. Carriers still frequently die on the ~1 km walk home (turrets +
-    // roaming enemies -- combat attrition, not navigation), so a completed capture is
-    // not deterministic in this window and is not asserted here; see the wrap-up notes.
-    let totalTouches = 0;
-    for (const seed of [1, 2, 3]) {
-      const stats = await runMatch(seed, MATCH_TICKS);
-      totalTouches += stats.flagTouches;
-    }
-    expect(totalTouches).toBeGreaterThanOrEqual(1);
-  }, 360_000);
-
-  it('keeps wedged-stall windows a small fraction of bot-time', async () => {
-    for (const seed of [1, 2, 3]) {
-      const stats = await runMatch(seed, MATCH_TICKS);
-      // The historical stall accounting: bots wedged against buildings for entire
-      // matches produced 90+ stalled windows out of 100 per bot. After #32 the
-      // remainder should be a modest minority (defenders legitimately hold position,
-      // so this never goes to zero).
-      expect(stats.stallWindows / Math.max(1, stats.botWindowCount)).toBeLessThan(0.2);
-    }
-  }, 360_000);
-
-  it('seats 24 versus 24 where both sides attack, combat runs, and no bots wedge', async () => {
-    // The tests above all run the harness's historical seating: createBotManager's
-    // TARGET_TEAM_SIZE budget of 16 bots, which rebalanceTeams splits 8 v 8. The project's
-    // own match size is 24 v 24, and the seating is the only thing that changes here --
-    // same map, same landmarks, same steering.
-    //
-    // Measured on the frozen tree (BOT_TELEMETRY=1, BOT_TELEMETRY_TEAM_SIZE=24, four
-    // seeds, 12,000 ticks each): 19 flag touches, 370 kills, 24 carrier runs, and BOTH
-    // teams attacking -- which is the point. At 8 v 8 only one team ever takes a flag (the
-    // other flag is Home for all 48,000 sampled ticks) and all 13 carrier deaths are that
-    // one team's; at 24 v 24 each flag is carried for thousands of ticks and the carrier
-    // deaths split 7/14. The one-sided 8 v 8 match is a small-team artefact.
-    //
-    // What is NOT asserted, and would not pass: a capture. At 24 v 24 the pooled sweep
-    // measured 0 captures, 0 runs arriving inside the 2 m capture radius, 0 refused ticks,
-    // and a closest approach of 48 m; 21 of the 24 carrier runs ended in a death, 16 of
-    // them to an enemy at a median 23 m while the carrier ran at its full 15.0 m/s. That
-    // is the open bug (#32), not a bar this test may raise.
-    //
-    // Tick cost at this seating, measured over four seeds x 12,000 ticks (48,000 ticks, the
-    // full window this test runs) with per-tick timing around the harness's own loop and the
-    // real respawn duty: mean 1.8 to 2.4 ms, deciles 1.2 to 3.4 ms, p99 16 to 19 ms, and a
-    // tail that is NOT warmup. Two runs of the same tree gave 27 and 82 ticks over the sim's
-    // 32 ms budget (FIXED_TICK_MS) out of 48,000, and the overruns cluster rather than
-    // scattering: seed 2, ticks 3236 to 3255, held 31 to 36 ms per tick for twenty
-    // consecutive ticks. Instrumenting that window attributes it entirely to the bot half
-    // (30 to 35 ms) with the simulation steady at about 1.2 ms, while the projectile count
-    // climbed through 126 to 158 -- a mass engagement, with 43 of 48 players alive and no
-    // deaths. So the cost is bot decision-making under load, not physics and not startup,
-    // and a 48-bot match cannot hold 50 Hz for the duration of such an engagement. The count
-    // varying between identical runs means part of it is host contention, but the burst
-    // itself is compute.
-    let totalTouches = 0;
-    const touchesByFlag: number[] = [];
-    for (const seed of [1, 2, 3]) {
-      const stats = await runMatch(seed, MATCH_TICKS, undefined, 24);
-      totalTouches += stats.flagTouches;
-      for (const [flagId, count] of stats.flagTouchesByFlag.entries()) {
-        touchesByFlag[flagId] = (touchesByFlag[flagId] ?? 0) + count;
+// Full 12,000-tick matches: minutes of CPU per seed. Opt-in so the default `pnpm test`
+// stays a fast unit run; CI runs them in their own job via `pnpm test:bots` (issue #64).
+describe.runIf(process.env.BOT_MATCH === '1')(
+  'bot-only match on production Katabatic (issue #32)',
+  () => {
+    it('sustains combat: multiple kills across the match, on every seed', async () => {
+      for (const seed of [1, 2, 3]) {
+        const stats = await acceptanceMatch(seed);
+        expect(stats.kills).toBeGreaterThan(3);
       }
-      // Per-seed floors rather than a pooled one: pooled, a single dead seed hides behind two
-      // healthy ones. Measured per seed at this seating and window (12,000 ticks): kills
-      // 104/95/87, flag touches 4/4/6, and wedged-stall windows 2 of 4,519, 0 of 4,582, 0 of
-      // 4,629. The floors below therefore sit at about half the lowest measured kill count and
-      // twelve times the loosenest measured stall share.
-      expect(stats.kills).toBeGreaterThan(40);
-      expect(stats.stallWindows / Math.max(1, stats.botWindowCount)).toBeLessThan(0.05);
-    }
-    expect(totalTouches).toBeGreaterThanOrEqual(3);
-    // The assertion this case exists for: BOTH flags are taken. At the historical 8v8
-    // seating one flag stayed Home for all 48,000 sampled ticks and every carrier death was
-    // the other team's, which is a one-sided match, not a small one.
-    expect(touchesByFlag[0] ?? 0).toBeGreaterThan(0);
-    expect(touchesByFlag[1] ?? 0).toBeGreaterThan(0);
-  }, 420_000);
-});
+    }, 360_000);
+
+    it('gets attackers onto the enemy flag deck: at least one flag carry across seeds', async () => {
+      // The navigation proof for #32: the flag stands sit on the bases' top decks, behind
+      // walls no pre-#32 route could legally cross. Touching the enemy flag (FlagState
+      // Home -> Carried, PICKUP_RADIUS 2 m, 3D) requires a bot to climb the deck lips and
+      // reach the stand itself -- the historical production-landmark match never managed
+      // a single touch. Carriers still frequently die on the ~1 km walk home (turrets +
+      // roaming enemies -- combat attrition, not navigation), so a completed capture is
+      // not deterministic in this window and is not asserted here; see the wrap-up notes.
+      let totalTouches = 0;
+      for (const seed of [1, 2, 3]) {
+        const stats = await acceptanceMatch(seed);
+        totalTouches += stats.flagTouches;
+      }
+      expect(totalTouches).toBeGreaterThanOrEqual(1);
+    }, 360_000);
+
+    it('keeps wedged-stall windows a small fraction of bot-time', async () => {
+      for (const seed of [1, 2, 3]) {
+        const stats = await acceptanceMatch(seed);
+        // The historical stall accounting: bots wedged against buildings for entire
+        // matches produced 90+ stalled windows out of 100 per bot. After #32 the
+        // remainder should be a modest minority (defenders legitimately hold position,
+        // so this never goes to zero).
+        expect(stats.stallWindows / Math.max(1, stats.botWindowCount)).toBeLessThan(0.2);
+      }
+    }, 360_000);
+
+    it('seats 24 versus 24 where both sides attack, combat runs, and no bots wedge', async () => {
+      // The tests above all run the harness's historical seating: createBotManager's
+      // TARGET_TEAM_SIZE budget of 16 bots, which rebalanceTeams splits 8 v 8. The project's
+      // own match size is 24 v 24, and the seating is the only thing that changes here --
+      // same map, same landmarks, same steering.
+      //
+      // Measured on the frozen tree (BOT_TELEMETRY=1, BOT_TELEMETRY_TEAM_SIZE=24, four
+      // seeds, 12,000 ticks each): 19 flag touches, 370 kills, 24 carrier runs, and BOTH
+      // teams attacking -- which is the point. At 8 v 8 only one team ever takes a flag (the
+      // other flag is Home for all 48,000 sampled ticks) and all 13 carrier deaths are that
+      // one team's; at 24 v 24 each flag is carried for thousands of ticks and the carrier
+      // deaths split 7/14. The one-sided 8 v 8 match is a small-team artefact.
+      //
+      // What is NOT asserted, and would not pass: a capture. At 24 v 24 the pooled sweep
+      // measured 0 captures, 0 runs arriving inside the 2 m capture radius, 0 refused ticks,
+      // and a closest approach of 48 m; 21 of the 24 carrier runs ended in a death, 16 of
+      // them to an enemy at a median 23 m while the carrier ran at its full 15.0 m/s. That
+      // is the open bug (#32), not a bar this test may raise.
+      //
+      // Tick cost at this seating, measured over four seeds x 12,000 ticks (48,000 ticks, the
+      // full window this test runs) with per-tick timing around the harness's own loop and the
+      // real respawn duty: mean 1.8 to 2.4 ms, deciles 1.2 to 3.4 ms, p99 16 to 19 ms, and a
+      // tail that is NOT warmup. Two runs of the same tree gave 27 and 82 ticks over the sim's
+      // 32 ms budget (FIXED_TICK_MS) out of 48,000, and the overruns cluster rather than
+      // scattering: seed 2, ticks 3236 to 3255, held 31 to 36 ms per tick for twenty
+      // consecutive ticks. Instrumenting that window attributes it entirely to the bot half
+      // (30 to 35 ms) with the simulation steady at about 1.2 ms, while the projectile count
+      // climbed through 126 to 158 -- a mass engagement, with 43 of 48 players alive and no
+      // deaths. So the cost is bot decision-making under load, not physics and not startup,
+      // and a 48-bot match cannot hold 50 Hz for the duration of such an engagement. The count
+      // varying between identical runs means part of it is host contention, but the burst
+      // itself is compute.
+      let totalTouches = 0;
+      const touchesByFlag: number[] = [];
+      for (const seed of [1, 2, 3]) {
+        const stats = await acceptanceMatch(seed, 24);
+        totalTouches += stats.flagTouches;
+        for (const [flagId, count] of stats.flagTouchesByFlag.entries()) {
+          touchesByFlag[flagId] = (touchesByFlag[flagId] ?? 0) + count;
+        }
+        // Per-seed floors rather than a pooled one: pooled, a single dead seed hides behind two
+        // healthy ones. Measured per seed at this seating and window (12,000 ticks): kills
+        // 104/95/87, flag touches 4/4/6, and wedged-stall windows 2 of 4,519, 0 of 4,582, 0 of
+        // 4,629. The floors below therefore sit at about half the lowest measured kill count and
+        // twelve times the loosenest measured stall share.
+        expect(stats.kills).toBeGreaterThan(40);
+        expect(stats.stallWindows / Math.max(1, stats.botWindowCount)).toBeLessThan(0.05);
+      }
+      expect(totalTouches).toBeGreaterThanOrEqual(3);
+      // The assertion this case exists for: BOTH flags are taken. At the historical 8v8
+      // seating one flag stayed Home for all 48,000 sampled ticks and every carrier death was
+      // the other team's, which is a one-sided match, not a small one.
+      expect(touchesByFlag[0] ?? 0).toBeGreaterThan(0);
+      expect(touchesByFlag[1] ?? 0).toBeGreaterThan(0);
+    }, 900_000);
+  },
+);
 
 // ---------------------------------------------------------------------------------------
 // Issue #32 carrier telemetry. Opt-in and off by default: this sweep runs four extra full

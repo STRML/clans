@@ -12,6 +12,21 @@ redeployed together.
 
 ## Unreleased
 
+### 2026-12-27 — CI green again: the full-match suite split out, browser budget raised
+
+#### Changed
+
+- `pnpm test` is a fast unit gate again (about 5 s locally, down from 410 s): the four
+  full-match bot acceptance cases (12,000 ticks x seeds at 8v8 and 24v24) are opt-in
+  behind `BOT_MATCH=1` and run as `pnpm test:bots`. The three 8v8 cases now share one
+  simulated set of three seeds instead of repeating nine identical matches, and CI runs
+  the suite in a parallel `bot-match` job (issue #64).
+- CI's browser tests get a 180 s per-test budget (local runs keep 60 s). The five-capture
+  `hud-screens` spec and the reload-heavy `station-favorites` spec were hitting the old
+  60 s cap under SwiftShader, and `menus.spec.ts`'s vehicle-pad walk now steps fixed
+  frames directly instead of depending on the wall-clock render loop, which can run below
+  1 fps in CI.
+
 ### 2026-09-16 — projectile trails: the sampled-path ribbon T2's own emitter draws
 
 #### Added
