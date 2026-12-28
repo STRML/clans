@@ -110,6 +110,19 @@ rerun in this audit. GitHub issue numbers below refer to
    symptom: shortening it by weakening the fights (fewer attackers converging, fewer escorts)
    removes the runs that would end in it.
 
+   **#60's last hypothesis (escort positioning on the return leg) is falsified too.** The
+   hypothesis: on the return leg the carrier's chasers come from the enemy-base side, so the
+   escort should station behind it (ESCORT_STANDOFF_M, laterally offset) instead of pacing
+   the screen-ahead picket. Built and measured on the 12,000-tick window, four seeds, 24 v 24,
+   one craft per team, against the same-day baseline: kills 321 -> 352, touches 15 -> 15,
+   captures 0 -> 0, runs 19 -> 16, carrier deaths 13 -> 11 (enemy-credited 10 -> 9). But the
+   escort did not get closer (nearest teammate median 21 -> 30 m, home leg 29 -> 34 m, home
+   no-teammate-within-100 m share 22% -> 27%), the carrier's closest approach to its stand
+   worsened (median 628 -> 734 m), the stall share rose 42% -> 46%, the median end distance
+   from the stand rose 628 -> 759 m, and the carrier's end energy fell 59.1 -> 26.7 (died
+   45.1 -> 20.9). The both-carried window shrank (4,135 -> 3,244 ticks) but captures did not
+   move. Reverted; this exhausts #60's three hypotheses.
+
    **Measured at the game's own match length, and it changes the picture.** Every capture
    number above was taken on the harness's own 12,000-tick window, which is not a match:
    `packages/sim/src/flags.ts` configures the game with `CAPTURES_TO_WIN = 8` and
