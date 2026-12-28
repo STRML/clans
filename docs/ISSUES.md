@@ -157,6 +157,17 @@ rerun in this audit. GitHub issue numbers below refer to
    no capture; against the post-regen eight-seed table (0 captures, 0 reaches in 94 runs)
    it is the same zero. The capture rate at HEAD is 0 of 4 seeds.
 
+   **The carrier's heal detour was ablated too, and it stays.** A stall probe over one
+   12,000-tick seed (24 v 24, one craft) attributes 58% of the carrier's stalled ticks
+   (2,279 of 3,910) to heal goals (`heal:<station>`), 38% to the home goal: a wounded carrier
+   (health < 0.6) walks to a friendly station for the reset, which is what the stall metric
+   sees. Disabling the carrier heal detour (`decideHealGoal` returns null while carrying) at
+   12,000 ticks, four seeds, 24 v 24, one craft gives 367 kills (321), 14 touches (15), 0
+   captures, 16 runs (19), 3,077 both-flags ticks (4,135), 12 carrier deaths (13), but median
+   closest approach 716 m (628), stall share 53% (42%), escort median 41 m (21) and end
+   distance 735 m (628): kills and the both-flags window improve, penetration and escort
+   coverage do not. Reverted; the heal detour stays.
+
    **Measured at the game's own match length, and it changes the picture.** Every capture
    number above was taken on the harness's own 12,000-tick window, which is not a match:
    `packages/sim/src/flags.ts` configures the game with `CAPTURES_TO_WIN = 8` and
