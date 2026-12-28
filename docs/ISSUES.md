@@ -123,6 +123,40 @@ rerun in this audit. GitHub issue numbers below refer to
    45.1 -> 20.9). The both-carried window shrank (4,135 -> 3,244 ticks) but captures did not
    move. Reverted; this exhausts #60's three hypotheses.
 
+   **The movement frame is a real bug, and fixing it does not rescue the capture rate.**
+   A bot's steering move fields are local to the route heading, but brain.ts sends the aim
+   yaw whenever it engages and movement.ts resolves moveX/moveZ in the input yaw's frame, so
+   a bot that aimed at an enemy turned its movement by the aim error -- a carrier facing a
+   chaser behind its home route ran back at the chaser instead of home, contradicting the M6
+   plan's "face the enemy while still strafing toward its path goal". Re-expressing the
+   steering move in the aim frame (with the aim solve also compensating for the predicted
+   post-move origin and the shooter's inherited velocity, so a strafing bot still lands
+   hits) was built and measured both ways at 12,000 ticks, four seeds, 24 v 24, one craft:
+
+   | configuration | kills | touches | captures | runs | both ticks | carrier stall | closest min/med | escort med | end energy med |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | shipped (aim turns the body) | 321 | 15 | 0 | 19 | 4,135 | 42% | 23/628 m | 21 m | 59.1 |
+   | re-expressed for every bot | 295 | 17 | 0 | 21 | 6,145 | 55% | 4/637 m | 35 m | 54.8 |
+   | re-expressed for carriers only | 330 | 19 | 1 (seed 2) | 22 | 3,201 | 44% | 2/797 m | 31 m | 26.6 |
+
+   Carrier deaths: 13 shipped, 14 all-bot, 15 carrier-only. The all-bot version loses kills
+   and nearly doubles the both-flags window. The carrier-only version finds the sweep's
+   first 2 m capture at this HEAD and lifts kills and touches, but the median closest
+   approach falls from 628 to 797 m (the typical run gets less far home), the escort's
+   nearest-teammate median rises 21 to 31 m (the faster carrier outruns its escort), and
+   end energy falls 59.1 to 26.6. Four seeds cannot resolve one capture and the median
+   penetration and escort numbers are worse, so both are reverted.
+
+   **Re-measured at the game's own match length at HEAD.** The full-length harness (46,875
+   ticks, four seeds, 24 v 24, one craft per team) at this HEAD gives 1,182 kills, 60
+   touches, 79 carrier runs, 76 carrier deaths (62 enemy / 4 teammate / 2 self / 8
+   unattributed), 0 captures, 0 runs in the 2 m radius and 0 refused ticks; closest
+   approach min/median 23/706 m; both flags carried 47,402 of 187,500 ticks (25%). Against
+   the pre-combat-memory full-length table (1,088 kills, 57 touches, 2 captures on seeds 2
+   and 4, 303 refused ticks) the combat-memory wave raised kills and touches and produced
+   no capture; against the post-regen eight-seed table (0 captures, 0 reaches in 94 runs)
+   it is the same zero. The capture rate at HEAD is 0 of 4 seeds.
+
    **Measured at the game's own match length, and it changes the picture.** Every capture
    number above was taken on the harness's own 12,000-tick window, which is not a match:
    `packages/sim/src/flags.ts` configures the game with `CAPTURES_TO_WIN = 8` and
