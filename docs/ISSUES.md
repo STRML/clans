@@ -168,6 +168,16 @@ rerun in this audit. GitHub issue numbers below refer to
    distance 735 m (628): kills and the both-flags window improve, penetration and escort
    coverage do not. Reverted; the heal detour stays.
 
+   **The 8-seed full-length baseline at HEAD is zero.** Eight full-length seeds (46,875 ticks
+   each, 24 v 24, one craft per team) at HEAD give 2,317 kills, 119 flag touches, 161 carrier
+   runs, 153 carrier deaths (120 enemy / 12 teammate / 6 self / 15 unattributed), 0 captures,
+   0 runs in the 2 m capture radius and 0 refused ticks; the closest approach to a carrier's
+   own stand was 21 m (seeds 5 and 7), both flags carried 112,178 of 375,000 ticks (30%), and
+   the carrier stall share was 57%. The four-seed full-length sweep recorded above is the
+   first half of this set. At the pre-regen 4-seed rate (2 captures) eight straight misses
+   would have probability under 0.4%; the capture rate at HEAD is 0 of 8 seeds and 0 of 161
+   carrier runs.
+
    **Measured at the game's own match length, and it changes the picture.** Every capture
    number above was taken on the harness's own 12,000-tick window, which is not a match:
    `packages/sim/src/flags.ts` configures the game with `CAPTURES_TO_WIN = 8` and
